@@ -1,0 +1,2085 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Doanh nghiệp &amp; Workflow tự động — VHDentalCRM Phase 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0D1422;
+  --panel: #151F33;
+  --panel-2: #1B2740;
+  --line: #2B3B5C;
+  --text: #ECF1FA;
+  --muted: #93A3C0;
+  --amber: #FFB347;
+  --teal: #56CFC5;
+  --coral: #FF6F6B;
+  --sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --s: 1;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Progress bar */
+#progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 4px;
+  background: var(--amber);
+  width: 8.33%;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 60;
+  box-shadow: 0 0 12px rgba(255, 179, 71, 0.55);
+}
+
+/* Outline Drawer */
+.outline {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 100vh;
+  background: #0A101C;
+  border-right: 1px solid var(--line);
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+}
+body.outline-open .outline { transform: translateX(0); }
+
+.outline-head {
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.outline-head span {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--amber);
+}
+.outline-close {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  transition: all 0.18s ease;
+}
+.outline-close:hover { color: var(--text); border-color: var(--amber); }
+
+.outline-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.outline-list::-webkit-scrollbar { width: 6px; }
+.outline-list::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
+
+.outline-sec {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  margin-top: 8px;
+  opacity: 0.9;
+}
+
+.thumb-btn {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.thumb-btn:hover { border-color: #466094; transform: translateY(-1px); }
+.thumb-btn.active {
+  border-color: var(--amber);
+  background: rgba(255, 179, 71, 0.08);
+}
+
+.thumb-frame {
+  width: 288px;
+  height: 162px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--bg);
+  position: relative;
+  border: 1px solid rgba(43, 59, 92, 0.65);
+  pointer-events: none;
+}
+.thumb-frame .thumb-clone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1600px;
+  height: 900px;
+  transform: scale(0.18);
+  transform-origin: top left;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: none;
+}
+.thumb-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.3;
+}
+.thumb-no {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--amber);
+  font-weight: 700;
+}
+
+/* Viewport & Stage */
+.viewport {
+  position: fixed;
+  inset: 0;
+  left: 0;
+  transition: left 0.25s ease;
+  background:
+    radial-gradient(circle at 85% 10%, rgba(86, 207, 197, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 8% 92%, rgba(255, 179, 71, 0.07) 0%, transparent 45%),
+    var(--bg);
+  overflow: hidden;
+}
+body.outline-open .viewport { left: 360px; }
+
+.grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(43, 59, 92, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(43, 59, 92, 0.35) 1px, transparent 1px);
+  background-size: 80px 80px;
+  -webkit-mask-image: radial-gradient(ellipse at 70% 40%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse at 70% 40%, #000 0%, transparent 72%);
+}
+
+.stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1600px;
+  height: 900px;
+  transform: translate(-50%, -50%) scale(var(--s));
+  transform-origin: center center;
+}
+
+/* Slides */
+.slide {
+  position: absolute;
+  inset: 0;
+  padding: 58px 92px 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+.slide.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Staggered rise animations */
+.slide .a {
+  opacity: 0;
+  transform: translateY(22px);
+}
+.slide.active .a {
+  animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+.slide .pop {
+  opacity: 0;
+  transform: scale(0.95);
+}
+.slide.active .pop {
+  animation: popIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+.thumb-clone .a, .thumb-clone .pop {
+  opacity: 1 !important;
+  transform: none !important;
+  animation: none !important;
+}
+
+@keyframes rise {
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes popIn {
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(86, 207, 197, 0.25); }
+  50% { box-shadow: 0 0 28px 2px rgba(86, 207, 197, 0.22); }
+}
+
+/* Slide Header */
+header.sh {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.eyebrow b {
+  background: var(--amber);
+  color: var(--bg);
+  padding: 4px 12px;
+  border-radius: 7px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+h1 {
+  font-size: 82px;
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 52px;
+  line-height: 1.14;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.lead {
+  font-size: 26px;
+  line-height: 1.48;
+  color: var(--muted);
+  max-width: 34ch;
+}
+.hl { color: var(--amber); }
+.hl2 { color: var(--teal); }
+.hl3 { color: var(--coral); }
+
+/* Slide number bottom-right */
+.slide-no {
+  position: absolute;
+  right: 92px;
+  bottom: 28px;
+  font-family: var(--mono);
+  font-size: 18px;
+  color: var(--muted);
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cards & Grids */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 28px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.card.teal-border {
+  border-color: rgba(86, 207, 197, 0.75);
+  background: linear-gradient(180deg, rgba(86, 207, 197, 0.07) 0%, var(--panel) 100%);
+}
+.card.amber-border {
+  border-color: rgba(255, 179, 71, 0.75);
+  background: linear-gradient(180deg, rgba(255, 179, 71, 0.07) 0%, var(--panel) 100%);
+}
+.card.coral-border {
+  border-color: rgba(255, 111, 107, 0.6);
+  background: linear-gradient(180deg, rgba(255, 111, 107, 0.05) 0%, var(--panel) 100%);
+}
+
+.k {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--amber);
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.k.teal { color: var(--teal); }
+.k.coral { color: var(--coral); }
+
+.badge {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  display: inline-block;
+}
+.badge.teal { background: rgba(86, 207, 197, 0.16); color: var(--teal); border: 1px solid rgba(86, 207, 197, 0.45); }
+.badge.amber { background: rgba(255, 179, 71, 0.16); color: var(--amber); border: 1px solid rgba(255, 179, 71, 0.45); }
+.badge.coral { background: rgba(255, 111, 107, 0.15); color: var(--coral); border: 1px solid rgba(255, 111, 107, 0.45); }
+.badge.muted { background: rgba(147, 163, 192, 0.12); color: var(--muted); border: 1px solid var(--line); }
+
+.cards2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; flex: 1; }
+.cards3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; flex: 1; }
+.grid2x2 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 24px; flex: 1; }
+.split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 38px; flex: 1; align-items: stretch; }
+.split-even { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; flex: 1; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 20px; }
+
+/* Bullet lists */
+ul.bullets {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+ul.bullets li {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  font-size: 21px;
+  line-height: 1.42;
+  color: var(--text);
+}
+ul.bullets.sm li { font-size: 19px; line-height: 1.4; }
+ul.bullets li .ic {
+  font-family: var(--mono);
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.ic.ok { color: var(--teal); }
+.ic.bad { color: var(--coral); }
+.ic.am { color: var(--amber); }
+
+.small {
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* Tables (like #s28) */
+.tbl-wrap {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+table.tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.tbl th {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  text-align: left;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(13, 20, 34, 0.45);
+}
+table.tbl td {
+  padding: 15px 20px;
+  font-size: 18.5px;
+  line-height: 1.38;
+  border-bottom: 1px solid rgba(43, 59, 92, 0.55);
+  vertical-align: middle;
+}
+table.tbl tr:last-child td { border-bottom: none; }
+table.tbl td.code {
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--amber);
+  white-space: nowrap;
+}
+table.tbl td.mono {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cover slide right stack */
+.hero-wrap {
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  gap: 56px;
+  align-items: center;
+  flex: 1;
+}
+.flow-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.flow-card {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 22px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.flow-card.glow-amber { border-color: rgba(255, 179, 71, 0.65); }
+.flow-card.glow-teal { border-color: rgba(86, 207, 197, 0.75); box-shadow: 0 0 28px rgba(86, 207, 197, 0.16); }
+.flow-arrow {
+  font-family: var(--mono);
+  font-size: 24px;
+  color: var(--amber);
+  line-height: 1;
+}
+.cursor {
+  display: inline-block;
+  width: 10px;
+  height: 20px;
+  background: var(--amber);
+  vertical-align: -3px;
+  margin-left: 4px;
+  animation: blink 1s infinite;
+}
+
+/* Roadmap cards (Slide 2) */
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  flex: 1;
+}
+.road-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 32px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+.road-card:hover {
+  border-color: var(--amber);
+  background: rgba(255, 179, 71, 0.05);
+  transform: translateY(-3px);
+}
+.road-num {
+  font-family: var(--mono);
+  font-size: 40px;
+  font-weight: 700;
+  color: var(--amber);
+  line-height: 1;
+}
+.road-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+.road-desc {
+  font-size: 19px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Big Pillar numbers */
+.pillar-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.pillar-idx {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--amber);
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.pillar-idx.teal { background: var(--teal); }
+.pillar-title {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.pillar-body {
+  font-size: 20px;
+  line-height: 1.48;
+  color: var(--muted);
+}
+
+/* Diagram containers */
+.svg-box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.svg-box svg { width: 100%; height: auto; overflow: visible; }
+
+/* Guardrail chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.chip {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17.5px;
+  color: var(--text);
+  flex: 1 1 260px;
+}
+.chip b {
+  font-family: var(--mono);
+  color: var(--teal);
+  font-size: 16px;
+}
+
+/* Telegram mock card */
+.tg-mock {
+  background: #101929;
+  border: 1px solid rgba(86, 207, 197, 0.55);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.tg-bar {
+  background: #18253C;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.tg-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--teal), #2B8AC6);
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--bg);
+  font-size: 16px;
+}
+.tg-body {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+.tg-bubble {
+  background: #1B2942;
+  border: 1px solid #2D4369;
+  border-radius: 16px 16px 16px 4px;
+  padding: 18px 20px;
+  font-size: 17.5px;
+  line-height: 1.5;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tg-foot {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  color: var(--teal);
+  border-top: 1px dashed rgba(86, 207, 197, 0.3);
+  padding-top: 10px;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Metric strip */
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.metric-box {
+  background: rgba(21, 31, 51, 0.85);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.metric-val {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--teal);
+  white-space: nowrap;
+}
+.metric-val.am { color: var(--amber); }
+.metric-lbl {
+  font-size: 16.5px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+/* Floating Controls Pill */
+.controls {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: rgba(21, 31, 51, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  opacity: 0.48;
+  transition: opacity 0.2s ease, left 0.25s ease;
+  z-index: 55;
+}
+body.outline-open .controls { left: calc(50% + 180px); }
+.controls:hover, .controls:focus-within { opacity: 1; }
+
+.ctrl-btn {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 600;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.ctrl-btn:hover { background: rgba(255, 179, 71, 0.16); color: var(--amber); }
+.ctrl-btn:disabled { opacity: 0.3; cursor: default; }
+.ctrl-btn:disabled:hover { background: transparent; color: var(--text); }
+
+.ctrl-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 2px;
+}
+.ctrl-count {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.ctrl-count b { color: var(--text); }
+
+/* Demo Spreadsheet Table (Slide 11) */
+.sheet-shell {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.sheet-bar {
+  background: #101A2C;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 13.5px;
+}
+.sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheet-tab {
+  padding: 4px 12px;
+  border-radius: 7px;
+  color: var(--muted);
+  border: 1px solid transparent;
+}
+.sheet-tab.on {
+  background: rgba(52, 211, 153, 0.14);
+  color: #34D399;
+  border-color: rgba(52, 211, 153, 0.45);
+  font-weight: 700;
+}
+table.sheet-tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.sheet-tbl th {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-align: left;
+  padding: 11px 9px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(13, 20, 34, 0.65);
+  white-space: nowrap;
+}
+table.sheet-tbl th.hi-am { color: var(--amber); background: rgba(255, 179, 71, 0.08); }
+table.sheet-tbl th.hi-tl { color: var(--teal); background: rgba(86, 207, 197, 0.08); }
+table.sheet-tbl td {
+  padding: 10px 9px;
+  font-size: 13.5px;
+  line-height: 1.3;
+  border-bottom: 1px solid rgba(43, 59, 92, 0.5);
+  white-space: nowrap;
+}
+table.sheet-tbl tr:last-child td { border-bottom: none; }
+table.sheet-tbl tr.row-hit { background: rgba(86, 207, 197, 0.07); }
+table.sheet-tbl tr.row-dim td { opacity: 0.58; }
+table.sheet-tbl td.c-id { font-family: var(--mono); font-weight: 700; color: var(--amber); font-size: 13px; }
+table.sheet-tbl td.c-mono { font-family: var(--mono); font-size: 12.8px; font-variant-numeric: tabular-nums; }
+table.sheet-tbl .badge { font-size: 11.5px; padding: 3px 8px; }
+
+/* Code / Rule Text Card (Slide 12) */
+.code-box {
+  background: #0B111E;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px;
+  font-family: var(--mono);
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: #D7E3F8;
+  white-space: pre-wrap;
+}
+.code-box .cm { color: #6B7D9E; }
+.code-box .kw { color: var(--amber); font-weight: 600; }
+.code-box .ok { color: var(--teal); font-weight: 600; }
+.code-box .no { color: var(--coral); font-weight: 600; }
+
+/* Telegram Full Conversation Mockup (Slide 13) */
+.tg-chat {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  flex: 1;
+  justify-content: center;
+}
+.tg-row { display: flex; flex-direction: column; max-width: 88%; gap: 3px; }
+.tg-row.user { align-self: flex-end; align-items: flex-end; }
+.tg-row.bot { align-self: flex-start; align-items: flex-start; }
+.tg-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.tg-msg-user {
+  background: linear-gradient(135deg, #2563EB, #1D4ED8);
+  color: #FFFFFF;
+  padding: 9px 15px;
+  border-radius: 15px 15px 4px 15px;
+  font-family: var(--mono);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.tg-msg-bot {
+  background: #1B2942;
+  border: 1px solid #2E456D;
+  color: var(--text);
+  padding: 11px 15px;
+  border-radius: 15px 15px 15px 4px;
+  font-size: 14.8px;
+  line-height: 1.44;
+}
+.tg-msg-bot.remind {
+  border-color: rgba(86, 207, 197, 0.7);
+  background: linear-gradient(180deg, rgba(86, 207, 197, 0.1) 0%, #18263D 100%);
+}
+.tg-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  justify-content: center;
+}
+.tg-step {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.tg-step.hi { border-color: rgba(86, 207, 197, 0.65); background: rgba(86, 207, 197, 0.06); }
+.tg-step-num {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--bg);
+  background: var(--amber);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.tg-step-num.tl { background: var(--teal); }
+.tg-step-h { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+.tg-step-p { font-size: 15.5px; color: var(--muted); line-height: 1.4; }
+
+/* Mobile vertical scroll mode (<= 760px) */
+@media (max-width: 760px) {
+  html, body { overflow: auto; height: auto; }
+  .viewport { position: static; height: auto; overflow: visible; }
+  .grid-bg, .slide-no, .controls, .outline { display: none !important; }
+  #progress { display: none; }
+  .stage {
+    position: static;
+    width: 100%;
+    height: auto;
+    transform: none !important;
+  }
+  .slide {
+    position: static;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    padding: 40px 20px;
+    border-bottom: 1px solid var(--line);
+    gap: 20px;
+  }
+  .slide .a, .slide .pop { opacity: 1 !important; transform: none !important; animation: none !important; }
+  h1 { font-size: 38px; }
+  h2 { font-size: 28px; }
+  .lead { font-size: 18px; }
+  .eyebrow { font-size: 13px; }
+  .hero-wrap, .cards2, .cards3, .grid2x2, .split, .split-even, .roadmap-grid, .metric-strip {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto !important;
+  }
+  ul.bullets li, ul.bullets.sm li, .pillar-body, .road-desc, table.tbl td { font-size: 15.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<!-- Outline Drawer -->
+<aside class="outline" aria-label="Dàn ý slide">
+  <div class="outline-head">
+    <span>DÀN Ý · 14 SLIDE</span>
+    <button class="outline-close" id="btnOutlineClose" title="Đóng dàn ý (O)">✕</button>
+  </div>
+  <div class="outline-list" id="outlineList"></div>
+</aside>
+
+<main class="viewport">
+  <div class="grid-bg"></div>
+  <div class="stage" id="stage">
+
+    <!-- ==================== SLIDE 01: COVER ==================== -->
+    <section class="slide active" data-sec="00 · MỞ ĐẦU" data-title="Ứng dụng AI Doanh nghiệp &amp; Workflow tự động">
+      <div class="hero-wrap">
+        <div class="col" style="gap: 26px;">
+          <div class="eyebrow a" style="--d: 40"><b>AI</b> DOANH NGHIỆP · WORKFLOW TỰ ĐỘNG</div>
+          <h1 class="a" style="--d: 120">Ứng dụng <span class="hl">AI Doanh nghiệp</span> &amp; Workflow tự động</h1>
+          <div class="a" style="--d: 300; display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px;">
+            <span class="badge amber">4 Trụ cột AI</span>
+            <span class="badge teal">3 AI Agents · VHDentalCRM</span>
+            <span class="badge muted">PoC Google Sheets → Telegram</span>
+          </div>
+        </div>
+
+        <div class="flow-stack">
+          <div class="flow-card glow-amber pop" style="--d: 180">
+            <div class="k"><span>01 · DỮ LIỆU ĐẦU VÀO</span><span class="badge amber">GOOGLE SHEETS</span></div>
+            <div style="font-family: var(--mono); font-size: 17px; color: var(--text);">
+              Quét lịch hẹn còn <span class="hl">7 ngày</span> (Tư vấn · Điều trị · Tái khám)<span class="cursor"></span>
+            </div>
+          </div>
+          <div class="flow-arrow a" style="--d: 280">↓</div>
+          <div class="flow-card pop" style="--d: 340">
+            <div class="k"><span>02 · WORKFLOW + AI</span><span class="badge muted">N8N · GEMINI / ROUTER</span></div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <span style="width: 34%; height: 10px; border-radius: 6px; background: var(--teal);"></span>
+                <span style="font-family: var(--mono); font-size: 14px; color: var(--muted);">Rule lọc 0đ (bỏ hủy &amp; đã nhắc)</span>
+              </div>
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <span style="width: 52%; height: 10px; border-radius: 6px; background: var(--amber);"></span>
+                <span style="font-family: var(--mono); font-size: 14px; color: var(--muted);">Model hết hạn xoay model khác</span>
+              </div>
+            </div>
+          </div>
+          <div class="flow-arrow a" style="--d: 440">↓</div>
+          <div class="flow-card glow-teal pop" style="--d: 500">
+            <div class="k teal"><span>03 · NHẮC LỊCH TỰ ĐỘNG</span><span class="badge teal">TELEGRAM / ZNS</span></div>
+            <div style="font-size: 17px; color: var(--text); line-height: 1.45;">
+              “Chào chị Minh Châu, phòng khám VHDental nhắc lịch <strong class="hl2">Gắn mắc cài</strong> lúc 14:30 ngày 07/01 cùng BS. Minh Quân...”
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-no">01</div>
+    </section>
+
+    <!-- ==================== SLIDE 02: ROADMAP ==================== -->
+    <section class="slide" data-sec="00 · MỞ ĐẦU" data-title="Mạch trình bày 4 phần">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>00</b> MẠCH TRÌNH BÀY</div>
+        <h2 class="a" style="--d: 80">4 phần xuyên suốt từ <span class="hl">tư duy</span> đến <span class="hl2">demo thật</span></h2>
+      </header>
+
+      <div class="roadmap-grid">
+        <div class="road-card pop" style="--d: 140" onclick="goSlide(2)">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="road-num">01</span>
+            <span class="badge muted">SLIDE 03 – 04</span>
+          </div>
+          <div class="road-title">AI Doanh nghiệp &amp; 4 trụ cột</div>
+          <div class="road-desc">Phân biệt AI cá nhân với AI gắn vào quy trình vận hành doanh nghiệp 24/7.</div>
+        </div>
+
+        <div class="road-card pop" style="--d: 210" onclick="goSlide(4)">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="road-num">02</span>
+            <span class="badge muted">SLIDE 05 – 06</span>
+          </div>
+          <div class="road-title">Bộ công cụ &amp; LLM Router</div>
+          <div class="road-desc">n8n, API/Webhook, Router xoay model kinh tế, Structured Output &amp; nguyên tắc lọc 0đ.</div>
+        </div>
+
+        <div class="road-card pop" style="--d: 280" onclick="goSlide(6)">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="road-num">03</span>
+            <span class="badge amber">SLIDE 07 – 08</span>
+          </div>
+          <div class="road-title">Áp dụng vào VHDentalCRM: 3 Agent</div>
+          <div class="road-desc">Auditor (Pancake) · CSKH (Lịch hẹn) · Accountant (Thu–Chi) &amp; bảng tổng hợp 4 trụ cột.</div>
+        </div>
+
+        <div class="road-card pop" style="--d: 350; border-color: rgba(86,207,197,.6);" onclick="goSlide(8)">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="road-num" style="color: var(--teal);">04</span>
+            <span class="badge teal">SLIDE 09 – 14 · DEMO</span>
+          </div>
+          <div class="road-title">Tiêu điểm &amp; Demo Agent 2</div>
+          <div class="road-desc">Dữ liệu mẫu Sheets → Điều kiện lọc 0đ → Quy trình 1–1 Telegram → Workflow n8n thực tế.</div>
+        </div>
+      </div>
+      <div class="slide-no">02</div>
+    </section>
+
+    <!-- ==================== SLIDE 03: PERSONAL VS ENTERPRISE AI ==================== -->
+    <section class="slide" data-sec="01 · AI DOANH NGHIỆP" data-title="AI Cá nhân vs AI Doanh nghiệp">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>01</b> TỔNG QUAN AI DOANH NGHIỆP</div>
+        <h2 class="a" style="--d: 80">Khác gì với dùng <span class="hl">AI</span> hằng ngày?</h2>
+      </header>
+
+      <div class="cards2">
+        <div class="card coral-border pop" style="--d: 150">
+          <div class="k coral"><span>AI CÁ NHÂN (CHAT HẰNG NGÀY)</span><span class="badge coral">THỦ CÔNG</span></div>
+          <ul class="bullets" style="margin-top: 8px;">
+            <li><span class="ic bad">✕</span><span><strong>Cách vận hành:</strong> Con người mở web chat, gõ câu hỏi và tự copy kết quả đi làm việc.</span></li>
+            <li><span class="ic bad">✕</span><span><strong>Dữ liệu sử dụng:</strong> Kiến thức chung trên mạng, không biết dữ liệu phòng khám.</span></li>
+            <li><span class="ic bad">✕</span><span><strong>Kiểm soát &amp; Chi phí:</strong> Mạnh ai nấy dùng, khó kiểm soát bảo mật dữ liệu khách hàng.</span></li>
+          </ul>
+        </div>
+
+        <div class="card teal-border pop" style="--d: 240">
+          <div class="k teal"><span>AI DOANH NGHIỆP (ỨNG DỤNG VẬN HÀNH)</span><span class="badge teal">NHÂN SỰ SỐ 24/7</span></div>
+          <ul class="bullets" style="margin-top: 8px;">
+            <li><span class="ic ok">✓</span><span><strong>Cách vận hành:</strong> Chạy ngầm &amp; tự động theo sự kiện (Trigger) qua API/Workflow.</span></li>
+            <li><span class="ic ok">✓</span><span><strong>Dữ liệu sử dụng:</strong> Kết nối trực tiếp dữ liệu nội bộ (CRM, lịch hẹn, hội thoại, chứng từ).</span></li>
+            <li><span class="ic ok">✓</span><span><strong>Kiểm soát &amp; Chi phí:</strong> Có phân quyền riêng cho AI (Role), lịch sử log và tối ưu chi phí theo lượt dùng.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="small a" style="--d: 320">
+        → AI được gắn trực tiếp vào quy trình vận hành như những <strong>“nhân sự số” chạy tự động 24/7</strong>, giúp giảm việc lặp lại, hạn chế sai sót con người và đo lường được hiệu quả kinh doanh.
+      </p>
+      <div class="slide-no">03</div>
+    </section>
+
+    <!-- ==================== SLIDE 04: 4 PILLARS ==================== -->
+    <section class="slide" data-sec="01 · AI DOANH NGHIỆP" data-title="4 Trụ cột cốt lõi của AI Doanh nghiệp">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>01</b> AI DOANH NGHIỆP</div>
+        <h2 class="a" style="--d: 80"><span class="hl">4 trụ cột</span> cốt lõi của AI Doanh nghiệp</h2>
+      </header>
+
+      <div class="grid2x2">
+        <div class="card pop" style="--d: 120">
+          <div class="pillar-top">
+            <div class="pillar-idx">01</div>
+            <div class="pillar-title">AI Workflow Automation</div>
+          </div>
+          <p class="pillar-body">Kết nối các phần mềm rời rạc thành dòng chảy tự động: <strong style="color:var(--text);">Kích hoạt (Trigger) → Lọc dữ liệu → AI xử lý → Hành động</strong>.</p>
+        </div>
+
+        <div class="card pop" style="--d: 190">
+          <div class="pillar-top">
+            <div class="pillar-idx teal">02</div>
+            <div class="pillar-title">AI Agents (Tác nhân AI theo vai trò)</div>
+          </div>
+          <p class="pillar-body">Chia nhỏ AI theo từng chức danh chuyên biệt. <strong style="color:var(--text);">Mỗi Agent có nhiệm vụ và bộ quy tắc riêng</strong>.</p>
+        </div>
+
+        <div class="card pop" style="--d: 260">
+          <div class="pillar-top">
+            <div class="pillar-idx teal">03</div>
+            <div class="pillar-title">Tích hợp dữ liệu nội bộ</div>
+          </div>
+          <p class="pillar-body">Cấp công cụ (API) để AI đọc đúng <strong style="color:var(--text);">dữ liệu thật của doanh nghiệp</strong> thay vì suy đoán chung chung.</p>
+        </div>
+
+        <div class="card pop" style="--d: 330">
+          <div class="pillar-top">
+            <div class="pillar-idx">04</div>
+            <div class="pillar-title">Quản trị, Bảo mật &amp; Kinh tế</div>
+          </div>
+          <p class="pillar-body">Kiểm soát quyền hạn AI (việc nào tự làm, việc nào con người phải duyệt), <strong style="color:var(--text);">bảo vệ dữ liệu nhạy cảm của KHÁCH HÀNG</strong> và tối ưu chi phí vận hành.</p>
+        </div>
+      </div>
+      <div class="slide-no">04</div>
+    </section>
+
+    <!-- ==================== SLIDE 05: TOOLKIT ==================== -->
+    <section class="slide" data-sec="02 · BỘ CÔNG CỤ" data-title="5 Công cụ &amp; Nguyên tắc 0đ">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>02</b> BỘ CÔNG CỤ &amp; KHÁI NIỆM KỸ THUẬT</div>
+        <h2 class="a" style="--d: 80">5 thành phần lắp ghép quy trình &amp; nguyên tắc <span class="hl2">tiết kiệm 70–80%</span></h2>
+      </header>
+
+      <div class="split">
+        <div class="tbl-wrap pop" style="--d: 140">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Thành phần / Công cụ</th>
+                <th>Vai trò dễ hiểu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="code">1. Công cụ vẽ Workflow<br><span style="color:var(--muted); font-size:13.5px;">(n8n / Make / Dify)</span></td>
+                <td>Bộ não kéo-thả để nối các bước tự động theo sơ đồ trực quan.</td>
+              </tr>
+              <tr>
+                <td class="code">2. API &amp; Webhook<br><span style="color:var(--muted); font-size:13.5px;">(Trigger)</span></td>
+                <td>Cầu nối trao đổi dữ liệu giữa các phần mềm và kích hoạt luồng chạy.</td>
+              </tr>
+              <tr>
+                <td class="code">3. LLM Router<br><span style="color:var(--muted); font-size:13.5px;">(OpenRouter / LiteLLM)</span></td>
+                <td>Bộ định tuyến gọi AI qua API, tự động chuyển model dự phòng.</td>
+              </tr>
+              <tr>
+                <td class="code">4. Structured Output<br><span style="color:var(--muted); font-size:13.5px;">(Đầu ra có cấu trúc)</span></td>
+                <td>Kỹ thuật ép AI trả kết quả đúng từng ô dữ liệu (JSON) thay vì đoạn văn tự do.</td>
+              </tr>
+              <tr>
+                <td class="code">5. Vision AI<br><span style="color:var(--muted); font-size:13.5px;">(AI đọc hình ảnh)</span></td>
+                <td>Khả năng AI “nhìn” và đọc trực tiếp nội dung trên hình ảnh.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="col">
+          <div class="card amber-border pop" style="--d: 240; flex: 1;">
+            <div class="k"><span>NGUYÊN TẮC VÀNG TIẾT KIỆM 70–80% CHI PHÍ</span></div>
+            <p style="font-size: 20px; line-height: 1.48; color: var(--text);">
+              Không đưa mọi việc cho AI làm — tách rạch ròi 2 lớp:
+            </p>
+            <ul class="bullets sm" style="margin-top: 4px;">
+              <li><span class="ic ok">✓</span><span><strong class="hl2">Code / Workflow thuần (0đ):</strong> Việc có quy tắc cứng (đếm trễ 20p/50p, lọc tag <code style="font-family:var(--mono); color:var(--amber);">Spam</code>, lọc lịch hẹn còn 7 ngày, kiểm tra giờ làm việc) — chính xác 100%.</span></li>
+              <li><span class="ic am">★</span><span><strong class="hl">AI / LLM:</strong> Chỉ gọi ở khâu cần hiểu ngôn ngữ tự nhiên (lọc tin xã giao, soạn tin nhắc lịch) và đọc hình ảnh.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-no">05</div>
+    </section>
+
+    <!-- ==================== SLIDE 06: LLM ROUTER DIAGRAM ==================== -->
+    <section class="slide" data-sec="02 · BỘ CÔNG CỤ" data-title="Cơ chế LLM Router xoay Model">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>02</b> BỘ CÔNG CỤ · LLM ROUTER</div>
+        <h2 class="a" style="--d: 80">Router tự xoay model: <span class="hl">kinh tế</span> &amp; không bao giờ đứng luồng</h2>
+      </header>
+
+      <div class="svg-box pop" style="--d: 140; flex: 1; align-items: center;">
+        <svg viewBox="0 0 1400 370" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="glowA" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4.5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+
+          <!-- Paths left to router -->
+          <path d="M 275 185 L 415 185" stroke="#3B507A" stroke-width="3" fill="none"/>
+          <circle r="7" fill="#FFB347" filter="url(#glowA)">
+            <animateMotion dur="2.2s" repeatCount="indefinite" path="M 275 185 L 415 185"/>
+          </circle>
+
+          <!-- Paths router to 3 models -->
+          <path d="M 745 185 C 815 185, 815 62, 875 62" stroke="#56CFC5" stroke-width="3.2" fill="none"/>
+          <path d="M 745 185 L 875 185" stroke="#FFB347" stroke-width="2.6" stroke-dasharray="8 6" fill="none"/>
+          <path d="M 745 185 C 815 185, 815 308, 875 308" stroke="#465D8A" stroke-width="2.2" stroke-dasharray="8 6" fill="none"/>
+
+          <!-- Moving packets -->
+          <circle r="7.5" fill="#56CFC5" filter="url(#glowA)">
+            <animateMotion dur="2.4s" repeatCount="indefinite" path="M 745 185 C 815 185, 815 62, 875 62"/>
+          </circle>
+          <circle r="6.5" fill="#FFB347" filter="url(#glowA)">
+            <animateMotion dur="3.1s" begin="0.7s" repeatCount="indefinite" path="M 745 185 L 875 185"/>
+          </circle>
+          <circle r="5.5" fill="#93A3C0">
+            <animateMotion dur="3.6s" begin="1.4s" repeatCount="indefinite" path="M 745 185 C 815 185, 815 308, 875 308"/>
+          </circle>
+
+          <!-- Box 1: n8n -->
+          <rect x="10" y="115" width="265" height="140" rx="20" fill="#151F33" stroke="#FFB347" stroke-width="2.6"/>
+          <text x="142" y="160" text-anchor="middle" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700">ĐẦU VÀO</text>
+          <text x="142" y="196" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="25" font-weight="700">Workflow n8n</text>
+          <text x="142" y="228" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="15.5">Prompt + Dữ liệu lọc</text>
+
+          <!-- Box 2: Router -->
+          <rect x="415" y="105" width="330" height="160" rx="20" fill="#1B2740" stroke="#FFB347" stroke-width="2.8"/>
+          <text x="580" y="152" text-anchor="middle" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="16" font-weight="700">LLM ROUTER</text>
+          <text x="580" y="192" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="25" font-weight="700">OpenRouter / LiteLLM</text>
+          <text x="580" y="228" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="14.5">Tự fallback khi 429 / hết quota</text>
+
+          <!-- Target 1: Claude Haiku -->
+          <rect x="875" y="14" width="515" height="96" rx="18" fill="#132934" stroke="#56CFC5" stroke-width="2.8"/>
+          <text x="906" y="52" fill="#56CFC5" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">ƯU TIÊN 1 (CHÍNH)</text>
+          <text x="906" y="86" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="21" font-weight="700">Claude Haiku — Nhanh &amp; kinh tế nhất</text>
+
+          <!-- Target 2: Gemini Flash -->
+          <rect x="875" y="137" width="515" height="96" rx="18" fill="#151F33" stroke="#FFB347" stroke-width="2.2"/>
+          <text x="906" y="175" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">DỰ PHÒNG 1 (FALLBACK)</text>
+          <text x="906" y="209" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="21" font-weight="600">Gemini Flash — Tự nhảy khi Claude hết quota</text>
+
+          <!-- Target 3: GPT-4o-mini -->
+          <rect x="875" y="260" width="515" height="96" rx="18" fill="#151F33" stroke="#2B3B5C" stroke-width="2"/>
+          <text x="906" y="298" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">DỰ PHÒNG 2</text>
+          <text x="906" y="332" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="21" font-weight="600">GPT-4o-mini — Bảo vệ tầng 2 chạy 24/7</text>
+        </svg>
+      </div>
+
+      <p class="small a" style="--d: 260; text-align: center; font-size: 20px;">
+        → Một điểm kết nối duy nhất: <strong style="color:var(--teal);">bản Demo chạy trực tiếp bằng Gemini 3.5 Flash Lite</strong>; khi triển khai thực tế gắn thêm <strong style="color:var(--amber);">OpenRouter / LiteLLM</strong> để tự xoay model dự phòng.
+      </p>
+      <div class="slide-no">06</div>
+    </section>
+
+    <!-- ==================== SLIDE 07: 3 AGENTS OVERVIEW ==================== -->
+    <section class="slide" data-sec="03 · ÁP DỤNG VHDENTALCRM" data-title="VHDentalCRM: 3 Vấn đề ↔ 3 AI Agent">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>03</b> ÁP DỤNG VÀO VHDENTALCRM</div>
+        <h2 class="a" style="--d: 80">Áp dụng vào <span class="hl">VHDentalCRM</span>: 3 vấn đề ↔ 3 AI Agent</h2>
+      </header>
+
+      <div class="cards3">
+        <!-- Agent 1 -->
+        <div class="card pop" style="--d: 140">
+          <div class="k"><span>AGENT 1 · AI AUDITOR</span><span class="badge muted">TELESALE</span></div>
+          <div style="font-size: 21px; font-weight: 700; color: var(--text);">Bỏ sót tin nhắn &amp; tranh cãi nguồn khách</div>
+          <ul class="bullets sm" style="margin-top: 6px;">
+            <li><span class="ic am">•</span><span>Quét Pancake tìm tin sót (bỏ tag <strong>Spam</strong>) &amp; tin trễ quá mốc config (<strong>20p, 50p...</strong>) → báo Telesale &amp; Nhóm QL.</span></li>
+            <li><span class="ic am">•</span><span>AI lọc tin kết thúc lịch sự (“Ok cảm ơn em nhé”, thả icon) để <strong>không báo oan</strong>.</span></li>
+            <li><span class="ic am">•</span><span>Tự trích xuất SĐT &amp; khóa cứng <strong>nguồn Ads</strong> tạo Lead chờ duyệt 1-click.</span></li>
+          </ul>
+        </div>
+
+        <!-- Agent 2 (Highlighted) -->
+        <div class="card teal-border pop" style="--d: 220; box-shadow: 0 0 32px rgba(86, 207, 197, 0.16);">
+          <div class="k teal"><span>AGENT 2 · AI CSKH</span><span class="badge teal">TRỌNG TÂM DEMO</span></div>
+          <div style="font-size: 21px; font-weight: 700; color: var(--text);">Khách quên hẹn &amp; sót lịch tái khám</div>
+          <ul class="bullets sm" style="margin-top: 6px;">
+            <li><span class="ic ok">✓</span><span>Cấp riêng <strong>Role chỉ đọc (Read-only)</strong> quét lịch hẹn trước <strong>1 tuần</strong>.</span></li>
+            <li><span class="ic ok">✓</span><span>Đủ 3 loại: <strong>Tư vấn · Điều trị · Tái khám định kỳ</strong> (góp ý thêm mốc <strong>24h</strong> cho Tư vấn/Điều trị).</span></li>
+            <li><span class="ic ok">✓</span><span>Chạy thật dùng <strong>Zalo OA + ZNS</strong> nhắn khách (tránh khóa nick Zalo cá nhân).</span></li>
+          </ul>
+        </div>
+
+        <!-- Agent 3 -->
+        <div class="card pop" style="--d: 300">
+          <div class="k"><span>AGENT 3 · AI ACCOUNTANT</span><span class="badge muted">KẾ TOÁN</span></div>
+          <div style="font-size: 21px; font-weight: 700; color: var(--text);">Sai lệch đối soát thu–chi thủ công</div>
+          <ul class="bullets sm" style="margin-top: 6px;">
+            <li><span class="ic am">•</span><span>Đối chiếu phiếu thu-chi với ảnh chứng từ/chuyển khoản (Ngày, Số tiền, Phương thức).</span></li>
+            <li><span class="ic am">•</span><span>Thêm trực tiếp <strong>ô đính kèm ảnh</strong> trên form Phiếu thu-chi VHDentalCRM để Vision AI đối soát tức thời.</span></li>
+            <li><span class="ic am">•</span><span>Kiểm tra <strong>trùng mã giao dịch</strong> chống dùng lại 1 ảnh bill cho 2 phiếu.</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-no">07</div>
+    </section>
+
+    <!-- ==================== SLIDE 08: 3 AGENTS x 4 PILLARS MATRIX ==================== -->
+    <section class="slide" data-sec="03 · ÁP DỤNG VHDENTALCRM" data-title="Bảng tổng hợp 3 AI Agent × 4 Trụ cột">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>03</b> TỔNG HỢP KIẾN TRÚC VHDENTALCRM</div>
+        <h2 class="a" style="--d: 80">Bảng tổng hợp <span class="hl">3 AI Agent</span> theo <span class="hl2">4 Trụ cột</span></h2>
+      </header>
+
+      <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+        <div class="tbl-wrap pop" style="--d: 140">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width: 200px; padding: 22px 24px; font-size: 16px;">AI Agent</th>
+                <th style="padding: 22px 24px; font-size: 16px;">Trụ cột 1 · Workflow Trigger</th>
+                <th style="padding: 22px 24px; font-size: 16px;">Trụ cột 2 &amp; 3 · Dữ liệu &amp; Công cụ</th>
+                <th style="padding: 22px 24px; font-size: 16px;">Trụ cột 4 · Kiểm soát &amp; An toàn</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="code" style="padding: 28px 24px; font-size: 20px;">Agent 1<br><span style="color:var(--muted); font-size:15px;">AI Auditor</span></td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Quét định kỳ 5p / Webhook tin mới; check quá 20p–50p.</td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Pancake API + LLM lọc tin xã giao + trích xuất Ads_ID.</td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Chỉ tạo Lead chờ duyệt (khóa cứng nguồn Ads); báo nội bộ qua Telegram/Slack.</td>
+              </tr>
+              <tr style="background: rgba(86, 207, 197, 0.09);">
+                <td class="code" style="padding: 28px 24px; font-size: 20px; color: var(--teal);">Agent 2 ★<br><span style="color:var(--teal); font-size:15px;">AI CSKH (Demo)</span></td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Quét định kỳ mỗi sáng tìm lịch còn đúng 7 ngày (và 24h).</td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Dữ liệu Lịch hẹn CRM (Tư vấn, Điều trị, Tái khám) + LLM soạn tin.</td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Role Read-only (không đọc bệnh án/doanh thu); đánh dấu Đã nhắc chống trùng; chạy thật Zalo OA/ZNS.</td>
+              </tr>
+              <tr>
+                <td class="code" style="padding: 28px 24px; font-size: 20px;">Agent 3<br><span style="color:var(--muted); font-size:15px;">AI Accountant</span></td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Kích hoạt ngay khi nhân viên đính kèm ảnh tạo Phiếu thu-chi.</td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Form Phiếu thu-chi VHDentalCRM + Vision AI + Structured Output.</td>
+                <td style="padding: 28px 24px; font-size: 20px; line-height: 1.48;">Đối soát ngay tại nguồn; cảnh báo lệch tiền/ngày và chặn trùng mã giao dịch ngân hàng.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="slide-no">08</div>
+    </section>
+
+    <!-- ==================== SLIDE 09: SPOTLIGHT ON AGENT 2 ==================== -->
+    <section class="slide" data-sec="04 · DEMO AGENT 2" data-title="Tiêu điểm Demo: Agent 2 (AI CSKH)">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>04</b> TIÊU ĐIỂM DEMO · AGENT 2</div>
+        <h2 class="a" style="--d: 80">Agent 2 — <span class="hl2">AI CSKH</span>: giới thiệu &amp; mục tiêu buổi Demo</h2>
+      </header>
+
+      <div class="cards2">
+        <div class="card teal-border pop" style="--d: 140; box-shadow: 0 0 30px rgba(86, 207, 197, 0.14);">
+          <div class="k teal"><span>AGENT 2 LÀ AI &amp; LÀM VIỆC GÌ?</span><span class="badge teal">AI CSKH TỰ ĐỘNG</span></div>
+          <p style="font-size: 20px; line-height: 1.48; color: var(--muted);">
+            Đóng vai một <strong style="color: var(--text);">nhân viên CSKH số hoạt động 24/7</strong>, tự động rà soát lịch hẹn và chủ động chăm sóc khách hàng trước ngày đến phòng khám:
+          </p>
+          <ul class="bullets" style="margin-top: 6px;">
+            <li><span class="ic ok">✓</span><span>Đọc dữ liệu bằng <strong>Role chỉ đọc (Read-only)</strong>, không can thiệp hồ sơ bệnh án hay doanh thu.</span></li>
+            <li><span class="ic ok">✓</span><span>Phủ đủ <strong>3 loại lịch hẹn</strong>: Tư vấn · Điều trị · Tái khám định kỳ (mốc trước 1 tuần).</span></li>
+            <li><span class="ic ok">✓</span><span>Tự soạn lời nhắc <strong>cá nhân hóa theo dịch vụ &amp; bác sĩ</strong>, kèm lời dặn chuẩn bị trước khi đến.</span></li>
+          </ul>
+        </div>
+
+        <div class="card amber-border pop" style="--d: 230">
+          <div class="k"><span>VÌ SAO CHỌN AGENT 2 ĐỂ TRÌNH BÀY DEMO?</span><span class="badge amber">EXAMPLE NHỎ · DỄ NHÂN RỘNG</span></div>
+          <p style="font-size: 20px; line-height: 1.48; color: var(--muted);">
+            Tập trung làm gọn và chạy thật <strong style="color: var(--text);">1 con Agent hoàn chỉnh</strong> thay vì dàn trải cả 3 cùng lúc:
+          </p>
+          <ul class="bullets" style="margin-top: 6px;">
+            <li><span class="ic am">★</span><span><strong>Chung 1 kiến trúc lõi:</strong> Chứng minh đầy đủ chuỗi <em>Dữ liệu → Workflow → AI Router → Thông báo</em>.</span></li>
+            <li><span class="ic am">★</span><span><strong>Trực quan &amp; kiểm chứng ngay:</strong> Thấy rõ AI lọc đúng ca cần nhắc, bỏ qua ca hủy/đã nhắc và không gửi trùng.</span></li>
+            
+          </ul>
+        </div>
+      </div>
+      <div class="slide-no">09</div>
+    </section>
+
+    <!-- ==================== SLIDE 10: DEMO SANDBOX SETUP ==================== -->
+    <section class="slide" data-sec="04 · DEMO AGENT 2" data-title="Môi trường thử nghiệm PoC">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>04</b> MÔI TRƯỜNG THỬ NGHIỆM (POC)</div>
+        <h2 class="a" style="--d: 80">Bản mẫu tách biệt — <span class="hl2">an toàn 100%</span> cho VHDentalCRM</h2>
+      </header>
+
+      <div class="cards2">
+        <div class="card amber-border pop" style="--d: 140">
+          <div class="k"><span>ĐẦU VÀO · GOOGLE SHEETS</span><span class="badge amber">GIẢ LẬP DỮ LIỆU STAGE</span></div>
+          <p style="font-size: 20px; color: var(--muted); line-height: 1.45;">
+            Không đụng code hay dữ liệu bệnh nhân thật — chuẩn hóa bảng Lịch hẹn theo đúng khung <code style="font-family:var(--mono); color:var(--amber);">NS-xxxxxx</code> từ VHDental stage:
+          </p>
+          <ul class="bullets sm">
+            <li><span class="ic ok">✓</span><span>Đủ 3 loại hẹn: <strong>Tư vấn · Điều trị · Tái khám định kỳ</strong>.</span></li>
+            <li><span class="ic ok">✓</span><span>Kèm dịch vụ, ghi chú dặn dò, bác sĩ phụ trách &amp; giờ hẹn.</span></li>
+            <li><span class="ic ok">✓</span><span>Có sẵn cột <strong class="hl">Trạng thái nhắc (AI)</strong> để tự cập nhật &amp; chống gửi trùng.</span></li>
+          </ul>
+        </div>
+
+        <div class="card teal-border pop" style="--d: 230">
+          <div class="k teal"><span>ĐẦU RA MẪU · TELEGRAM BOT</span><span class="badge teal">NHANH · ỔN ĐỊNH · 0Đ</span></div>
+          <p style="font-size: 20px; color: var(--muted); line-height: 1.45;">
+            Trong giai đoạn trình bày ý tưởng &amp; Demo, dùng <strong>Telegram</strong> làm kênh nhận thông báo mẫu thay vì vướng vào rủi ro Zalo cá nhân:
+          </p>
+          <ul class="bullets sm">
+            <li><span class="ic ok">✓</span><span>Có <strong>Bot API chính thức</strong>, miễn phí, tin nhắn nhảy tức thời trước mặt chú.</span></li>
+            <li><span class="ic ok">✓</span><span><strong>Gửi riêng 1–1 từng khách:</strong> Khách bấm <code>Start</code> &amp; nhắn SĐT → tự lưu <code>Chat ID</code> vào Sheet.</span></li>
+            
+          </ul>
+        </div>
+      </div>
+
+      <p class="small a" style="--d: 320">
+        Góp ý nghiệp vụ nha khoa: Ngoài mốc nhắc <strong>trước 1 tuần</strong> (rất tốt cho Tái khám định kỳ), khi chạy thật nên thêm mốc <strong>trước 24 giờ</strong> cho lịch Tư vấn &amp; Điều trị để giảm tỷ lệ khách quên hẹn.
+      </p>
+      <div class="slide-no">10</div>
+    </section>
+
+    <!-- ==================== SLIDE 11: VISUALIZE DEMO CUSTOMER DATA TABLE ==================== -->
+    <section class="slide" data-sec="04 · DEMO AGENT 2" data-title="Bảng dữ liệu khách Demo (Google Sheets)">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>04</b> DỮ LIỆU ĐẦU VÀO · GOOGLE SHEETS</div>
+        <h2 class="a" style="--d: 80">Trực quan hóa <span class="hl">bảng dữ liệu khách Demo</span> (<code style="font-family:var(--mono); font-size:44px; color:var(--teal);">Lich_hen</code>)</h2>
+      </header>
+
+      <div class="sheet-shell pop" style="--d: 130">
+        <div class="sheet-bar">
+          <div class="sheet-tabs">
+            <span style="color:#34D399; font-weight:700;">● VHDental_CheckReminder_Phoi</span>
+            <span class="sheet-tab">Khach_hang</span>
+            <span class="sheet-tab on">Lich_hen (8 dòng)</span>
+            <span class="sheet-tab">Config_Quy_tac</span>
+          </div>
+          <span style="color:var(--muted);">Ngày quét mẫu: <strong style="color:var(--amber);">31-12-2026</strong> · Mốc nhắc: <strong style="color:var(--teal);">+7 ngày (07-01-2027)</strong></span>
+        </div>
+
+        <table class="sheet-tbl">
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Tên khách</th>
+              <th>Điện thoại</th>
+              <th>Loại lịch hẹn</th>
+              <th>Dịch vụ / Bác sĩ</th>
+              <th class="hi-am">Ngày · Giờ</th>
+              <th>TT Lịch</th>
+              <th class="hi-tl">TT Nhắc (AI)</th>
+              <th class="hi-tl">Telegram_Chat_ID</th>
+              <th>Kết quả</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-hit">
+              <td class="c-id">LH-008</td>
+              <td><strong>Bùi Đức Thành</strong></td>
+              <td class="c-mono" style="color:var(--teal);">0792476524</td>
+              <td>Điều trị</td>
+              <td>Thay dây cung · BS. Quân</td>
+              <td class="c-mono" style="color:var(--amber);">07-01 · 17:30</td>
+              <td>Đã đặt</td>
+              <td style="color:var(--teal); font-weight:700;">Chưa nhắc</td>
+              <td class="c-mono" style="color:var(--teal);">8432106278</td>
+              <td><span class="badge teal">✓ Gửi 1–1</span></td>
+            </tr>
+            <tr class="row-hit">
+              <td class="c-id">LH-001</td>
+              <td>Nguyễn Văn An</td>
+              <td class="c-mono">0900000001</td>
+              <td>Tư vấn</td>
+              <td>Niềng răng · BS. Quân</td>
+              <td class="c-mono" style="color:var(--amber);">07-01 · 09:00</td>
+              <td>Đã đặt</td>
+              <td>Chưa nhắc</td>
+              <td class="c-mono" style="color:var(--muted);"><em>(Chờ Start)</em></td>
+              <td><span class="badge amber">Chờ nối Bot</span></td>
+            </tr>
+            <tr class="row-hit">
+              <td class="c-id">LH-002</td>
+              <td>Trần T. Minh Châu</td>
+              <td class="c-mono">0900000002</td>
+              <td>Điều trị</td>
+              <td>Gắn mắc cài · BS. Quân</td>
+              <td class="c-mono" style="color:var(--amber);">07-01 · 14:30</td>
+              <td>Đã xác nhận</td>
+              <td>Chưa nhắc</td>
+              <td class="c-mono" style="color:var(--muted);"><em>(Chờ Start)</em></td>
+              <td><span class="badge amber">Chờ nối Bot</span></td>
+            </tr>
+            <tr class="row-hit">
+              <td class="c-id">LH-003</td>
+              <td>Lê Hoàng Nam</td>
+              <td class="c-mono">0900000003</td>
+              <td>Tái khám</td>
+              <td>Implant · BS. Hoàng Anh</td>
+              <td class="c-mono" style="color:var(--amber);">07-01 · 10:00</td>
+              <td>Đã đặt</td>
+              <td>Chưa nhắc</td>
+              <td class="c-mono" style="color:var(--muted);"><em>(Chờ Start)</em></td>
+              <td><span class="badge amber">Chờ nối Bot</span></td>
+            </tr>
+            <tr class="row-dim">
+              <td class="c-id">LH-004</td>
+              <td>Phạm Gia Huy</td>
+              <td class="c-mono">0900000004</td>
+              <td>Điều trị</td>
+              <td>Nhổ răng khôn · BS. Anh</td>
+              <td class="c-mono">07-01 · 16:00</td>
+              <td style="color:var(--coral); font-weight:700;">Đã hủy</td>
+              <td>Chưa nhắc</td>
+              <td class="c-mono">—</td>
+              <td><span class="badge coral">✕ Bỏ (Hủy)</span></td>
+            </tr>
+            <tr class="row-dim">
+              <td class="c-id">LH-005</td>
+              <td>Đặng Quốc Bảo</td>
+              <td class="c-mono">0900000006</td>
+              <td>Tái khám</td>
+              <td>Răng sứ · BS. Phương</td>
+              <td class="c-mono">07-01 · 11:00</td>
+              <td>Đã xác nhận</td>
+              <td style="color:var(--muted); font-weight:700;">Đã nhắc</td>
+              <td class="c-mono">—</td>
+              <td><span class="badge muted">✕ Chống trùng</span></td>
+            </tr>
+            <tr class="row-dim">
+              <td class="c-id">LH-006</td>
+              <td>Võ Thị Lan Anh</td>
+              <td class="c-mono">0900000005</td>
+              <td>Điều trị</td>
+              <td>Lấy dấu sứ · BS. Phương</td>
+              <td class="c-mono">01-01 · 09:30</td>
+              <td>Đã xác nhận</td>
+              <td>Chưa nhắc</td>
+              <td class="c-mono">—</td>
+              <td><span class="badge muted">✕ Còn 24h</span></td>
+            </tr>
+            <tr class="row-dim">
+              <td class="c-id">LH-007</td>
+              <td>Hoàng Mỹ Linh</td>
+              <td class="c-mono">0900000007</td>
+              <td>Tư vấn</td>
+              <td>Tẩy trắng · BS. Phương</td>
+              <td class="c-mono">14-01 · 15:00</td>
+              <td>Đã đặt</td>
+              <td>Chưa nhắc</td>
+              <td class="c-mono">—</td>
+              <td><span class="badge muted">✕ +14 ngày</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="chips a" style="--d: 250; gap: 12px;">
+        <div class="chip" style="padding: 11px 16px; font-size: 15.5px;"><b>①</b><span>Phủ đủ <strong>3 loại hẹn</strong> (Tư vấn · Điều trị · Tái khám) + các ca biên (Hủy, Đã nhắc, +14 ngày).</span></div>
+        <div class="chip" style="padding: 11px 16px; font-size: 15.5px;"><b>②</b><span>Cột <strong class="hl2">Telegram_Chat_ID</strong> tự điền khi khách nhắn SĐT; cột <strong class="hl2">TT Nhắc</strong> tự nhảy <em>Đã nhắc</em>.</span></div>
+      </div>
+      <div class="slide-no">11</div>
+    </section>
+
+    <!-- ==================== SLIDE 12: VISUALIZE FILTER CONDITIONS & GUARDRAIL TEXT ==================== -->
+    <section class="slide" data-sec="04 · DEMO AGENT 2" data-title="Điều kiện lọc Rule 0đ &amp; Luật Prompt AI">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>04</b> ĐIỀU KIỆN LỌC &amp; KIỂM SOÁT AI</div>
+        <h2 class="a" style="--d: 80">Phễu lọc <span class="hl">4 cổng 0đ</span> &amp; văn bản <span class="hl2">luật ép AI</span></h2>
+      </header>
+
+      <div class="split">
+        <!-- Left: 4-Gate Filter Funnel SVG -->
+        <div class="svg-box pop" style="--d: 140; align-items: center;">
+          <svg viewBox="0 0 740 530" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <filter id="glowF" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="3" result="b"/>
+                <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+
+            <!-- Vertical flow spine -->
+            <line x1="255" y1="64" x2="255" y2="458" stroke="#3B507A" stroke-width="2.6"/>
+            <circle r="5.5" fill="#56CFC5" filter="url(#glowF)">
+              <animateMotion dur="2.6s" repeatCount="indefinite" path="M 255 64 L 255 458"/>
+            </circle>
+
+            <!-- Input bar -->
+            <rect x="30" y="6" width="450" height="58" rx="14" fill="#151F33" stroke="#34D399" stroke-width="2"/>
+            <text x="255" y="31" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">ĐẦU VÀO · GOOGLE SHEETS</text>
+            <text x="255" y="53" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="18" font-weight="700">Toàn bộ danh sách lịch hẹn (8 dòng)</text>
+
+            <!-- Gate 1 -->
+            <rect x="30" y="92" width="450" height="66" rx="14" fill="#151F33" stroke="#FFB347" stroke-width="2"/>
+            <text x="52" y="119" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700">CỔNG 1 · ĐÃ KẾT NỐI TELEGRAM?</text>
+            <text x="52" y="144" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="17" font-weight="600">Telegram_Chat_ID không được rỗng</text>
+            <line x1="480" y1="125" x2="540" y2="125" stroke="#FF6F6B" stroke-width="2" stroke-dasharray="5 4"/>
+            <rect x="540" y="106" width="186" height="38" rx="10" fill="rgba(255,111,107,0.12)" stroke="#FF6F6B" stroke-width="1.4"/>
+            <text x="633" y="130" text-anchor="middle" fill="#FF6F6B" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">✕ Trống → Bỏ qua</text>
+
+            <!-- Gate 2 -->
+            <rect x="30" y="182" width="450" height="66" rx="14" fill="#151F33" stroke="#FFB347" stroke-width="2"/>
+            <text x="52" y="209" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700">CỔNG 2 · LỊCH CÒN HIỆU LỰC?</text>
+            <text x="52" y="234" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="17" font-weight="600">Trạng thái ≠ “Đã hủy” &amp; ≠ “Đã đến”</text>
+            <line x1="480" y1="215" x2="540" y2="215" stroke="#FF6F6B" stroke-width="2" stroke-dasharray="5 4"/>
+            <rect x="540" y="196" width="186" height="38" rx="10" fill="rgba(255,111,107,0.12)" stroke="#FF6F6B" stroke-width="1.4"/>
+            <text x="633" y="220" text-anchor="middle" fill="#FF6F6B" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">✕ Đã hủy → Loại</text>
+
+            <!-- Gate 3 -->
+            <rect x="30" y="272" width="450" height="66" rx="14" fill="#151F33" stroke="#FFB347" stroke-width="2"/>
+            <text x="52" y="299" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700">CỔNG 3 · CHỐNG GỬI TRÙNG?</text>
+            <text x="52" y="324" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="17" font-weight="600">Trạng thái nhắc (AI) ≠ “Đã nhắc”</text>
+            <line x1="480" y1="305" x2="540" y2="305" stroke="#93A3C0" stroke-width="2" stroke-dasharray="5 4"/>
+            <rect x="540" y="286" width="186" height="38" rx="10" fill="rgba(147,163,192,0.1)" stroke="#465D8A" stroke-width="1.4"/>
+            <text x="633" y="310" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">✕ Đã nhắc → Chặn</text>
+
+            <!-- Gate 4 -->
+            <rect x="30" y="362" width="450" height="66" rx="14" fill="#151F33" stroke="#FFB347" stroke-width="2"/>
+            <text x="52" y="389" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700">CỔNG 4 · ĐÚNG MỐC THỜI GIAN?</text>
+            <text x="52" y="414" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="17" font-weight="600">Ngày hẹn − Hôm nay (UTC+7) === 7 ngày</text>
+            <line x1="480" y1="395" x2="540" y2="395" stroke="#93A3C0" stroke-width="2" stroke-dasharray="5 4"/>
+            <rect x="540" y="376" width="186" height="38" rx="10" fill="rgba(147,163,192,0.1)" stroke="#465D8A" stroke-width="1.4"/>
+            <text x="633" y="400" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">✕ Khác 7 ngày → Chờ</text>
+
+            <!-- Output clean -->
+            <rect x="30" y="454" width="450" height="66" rx="14" fill="#132934" stroke="#56CFC5" stroke-width="2.5"/>
+            <text x="255" y="481" text-anchor="middle" fill="#56CFC5" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">ĐẦU RA SẠCH · CHỈ GỌI AI CHO DÒNG ĐẠT</text>
+            <text x="255" y="505" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="18" font-weight="700">Chỉ gửi 6 trường cơ bản sang Gemini 3.5</text>
+          </svg>
+        </div>
+
+        <!-- Right: Code Rule + Prompt Guardrail Text -->
+        <div class="col" style="gap: 18px;">
+          <div class="card pop" style="--d: 200; padding: 22px 24px;">
+            <div class="k"><span>VĂN BẢN ĐIỀU KIỆN LỌC (NODE 3 · CODE 0Đ)</span></div>
+            <div class="code-box"><span class="cm">// Chỉ cho phép đi qua khi thỏa đủ 4 điều kiện:</span>
+<span class="kw">if</span> (!chatId) <span class="no">continue</span>;             <span class="cm">// Chưa nối Bot</span>
+<span class="kw">if</span> (ttLich.includes(<span class="no">'hủy'</span>)) <span class="no">continue</span>;
+<span class="kw">if</span> (ttNhac.includes(<span class="no">'đã nhắc'</span>)) <span class="no">continue</span>;
+<span class="kw">if</span> (diffDays !== <span class="ok">7</span>) <span class="no">continue</span>;       <span class="cm">// Đúng +7 ngày</span></div>
+          </div>
+
+          <div class="card teal-border pop" style="--d: 280; padding: 22px 24px; flex: 1;">
+            <div class="k teal"><span>VĂN BẢN LUẬT ÉP AI (SYSTEM PROMPT)</span><span class="badge teal">TEMP 0.3</span></div>
+            <ul class="bullets sm" style="gap: 10px; margin-top: 4px;">
+              <li><span class="ic ok">1.</span><span><strong>Giữ chính xác 100%</strong> tên khách, ngày hẹn, giờ hẹn và tên bác sĩ được truyền vào.</span></li>
+              <li><span class="ic ok">2.</span><span>Tùy loại lịch (Tư vấn / Điều trị / Tái khám), thêm <strong>1 câu dặn dò chuẩn bị</strong> phù hợp dịch vụ.</span></li>
+              <li><span class="ic bad">3.</span><span><strong class="hl3">Cấm tuyệt đối:</strong> không bịa giá tiền, không thêm khuyến mãi, không tự kê đơn thuốc.</span></li>
+              <li><span class="ic am">4.</span><span><strong>Hậu kiểm Node 5:</strong> Tự rà lại tin AI có đủ Ngày &amp; Giờ gốc chưa trước khi bắn Telegram.</span></li>
+            </ul>
+          </div>
+
+          <div class="chip a" style="--d: 340; padding: 12px 16px; font-size: 15.5px; border-color: rgba(255, 179, 71, 0.45); background: rgba(255, 179, 71, 0.06); flex: 0 0 auto;">
+            <b style="color: var(--amber);">★</b>
+            <span><strong class="hl">Ghi chú:</strong> Đoạn code lọc &amp; file <strong>JSON cấu hình cho Agent</strong> đều nhờ <strong>AI code/sinh tự động</strong> theo nghiệp vụ — triển khai nhanh, dễ chỉnh sửa.</span>
+          </div>
+        </div>
+      </div>
+      <div class="slide-no">12</div>
+    </section>
+
+    <!-- ==================== SLIDE 13: TELEGRAM 1-ON-1 FLOW & LIVE MESSAGES ==================== -->
+    <section class="slide" data-sec="04 · DEMO AGENT 2" data-title="Quy trình 1–1 trên Telegram (Start → Nhắc lịch)">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>04</b> TRẢI NGHIỆM KHÁCH HÀNG 1–1 · TELEGRAM</div>
+        <h2 class="a" style="--d: 80">Quy trình trên <span class="hl2">Telegram</span>: từ <code style="font-family:var(--mono); font-size:44px; color:var(--amber);">/start</code> đến tin <span class="hl">nhắc lịch AI</span></h2>
+      </header>
+
+      <div class="split" style="grid-template-columns: 0.92fr 1.08fr;">
+        <!-- Left: 4 sequential interaction steps -->
+        <div class="tg-steps pop" style="--d: 140">
+          <div class="tg-step">
+            <div class="tg-step-num">1</div>
+            <div>
+              <div class="tg-step-h">Khách mở Bot &amp; bấm <code style="font-family:var(--mono); color:var(--amber);">/start</code></div>
+              <div class="tg-step-p">Node <strong>A → B → C (False) → E</strong> kích hoạt ngay lập tức: Bot tự động chào theo tên Telegram của khách và xin SĐT đặt lịch.</div>
+            </div>
+          </div>
+
+          <div class="tg-step">
+            <div class="tg-step-num">2</div>
+            <div>
+              <div class="tg-step-h">Khách nhắn SĐT (<code style="font-family:var(--mono); color:var(--teal);">0792476524</code>)</div>
+              <div class="tg-step-p">Node <strong>B</strong> tách <code style="font-family:var(--mono);">Chat ID</code> &amp; kiểm tra SĐT hợp lệ (9–11 số) → đi nhánh <strong>True</strong> sang <strong>Node D1</strong>.</div>
+            </div>
+          </div>
+
+          <div class="tg-step">
+            <div class="tg-step-num tl">3</div>
+            <div>
+              <div class="tg-step-h">Tự lưu <code style="font-family:var(--mono); color:var(--teal);">Chat ID</code> &amp; báo xác nhận</div>
+              <div class="tg-step-p"><strong>Node D1</strong> khớp cột <em>Điện thoại</em> trên Google Sheets, điền <strong>8432106278</strong> → <strong>Node D2</strong> nhắn <em>✅ Đăng ký thành công</em>.</div>
+            </div>
+          </div>
+
+          <div class="tg-step hi">
+            <div class="tg-step-num tl">4</div>
+            <div>
+              <div class="tg-step-h">Đúng lịch → AI tự gửi tin nhắc hẹn 1–1</div>
+              <div class="tg-step-p"><strong>Schedule Trigger</strong> tự chạy → Gemini 3.5 soạn tin riêng kèm lời dặn → bắn 1–1 vào đúng máy khách &amp; đánh dấu <strong>Đã nhắc</strong>.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Complete realistic Telegram Conversation Window -->
+        <div class="tg-mock pop" style="--d: 220">
+          <div class="tg-bar">
+            <div class="tg-avatar">VA</div>
+            <div>
+              <div style="font-size: 17px; font-weight: 700; color: var(--text);">VHDental AI CSKH <span style="font-family:var(--mono); font-size:12px; color:var(--muted); font-weight:400;">@vhdental_cskh_phuc_bot</span></div>
+              <div style="font-family: var(--mono); font-size: 12.5px; color: var(--teal);">● Chat riêng 1–1 · Phản hồi tức thời từ n8n Cloud</div>
+            </div>
+          </div>
+
+          <div class="tg-chat">
+            <!-- Turn 1: User /start -->
+            <div class="tg-row user">
+              <span class="tg-pill">① KHÁCH HÀNG · 15:30</span>
+              <div class="tg-msg-user">/start</div>
+            </div>
+
+            <!-- Turn 1: Bot reply -->
+            <div class="tg-row bot">
+              <span class="tg-pill" style="color:var(--amber);">BOT PHẢN HỒI 1 · NODE E</span>
+              <div class="tg-msg-bot">
+                👋 <strong>Xin chào Phúc!</strong> Em là trợ lý AI CSKH của Nha khoa VHDental. Để nhận nhắc lịch tự động, anh/chị nhắn <strong>Số điện thoại</strong> đã đăng ký khám vào đây nhé!
+              </div>
+            </div>
+
+            <!-- Turn 2: User phone -->
+            <div class="tg-row user">
+              <span class="tg-pill">② KHÁCH NHẮN SĐT · 15:30</span>
+              <div class="tg-msg-user">0792476524</div>
+            </div>
+
+            <!-- Turn 2: Bot confirm -->
+            <div class="tg-row bot">
+              <span class="tg-pill" style="color:#34D399;">③ BOT XÁC NHẬN · NODE D1 → D2 (ĐÃ LƯU CHAT ID)</span>
+              <div class="tg-msg-bot">
+                ✅ <strong>Đăng ký thành công!</strong> Cảm ơn <strong>Phúc</strong> đã kết nối SĐT <code style="font-family:var(--mono); color:var(--teal);">0792476524</code>. VHDental sẽ tự động nhắc lịch trước 7 ngày tại đây!
+              </div>
+            </div>
+
+            <!-- Turn 3: Scheduled AI Reminder -->
+            <div class="tg-row bot" style="max-width: 96%;">
+              <span class="tg-pill" style="color:var(--teal);">④ TIN NHẮC LỊCH AI TỰ ĐỘNG · NHÁNH 1 (GEMINI 3.5)</span>
+              <div class="tg-msg-bot remind">
+                <div style="font-family:var(--mono); font-size:12.5px; color:var(--amber); font-weight:700; margin-bottom:4px;">🦷 [NHẮC LỊCH ĐIỀU TRỊ · CÒN 7 NGÀY]</div>
+                Chào anh <strong>Bùi Đức Thành</strong>, Nha khoa VHDental nhắc lịch <strong>Thay dây cung chỉnh nha tháng thứ 3</strong> lúc <strong class="hl">17:30 ngày 07-01-2027</strong> cùng <strong>BS. Minh Quân</strong>. Anh nhớ vệ sinh răng miệng sạch trước khi đến nhé!
+                <div style="font-family:var(--mono); font-size:11.5px; color:var(--teal); margin-top:6px; border-top:1px dashed rgba(86,207,197,0.3); padding-top:5px;">— 🤖 Trợ lý AI CSKH VHDental | Model: gemini-3.5-flash-lite</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-no">13</div>
+    </section>
+
+    <!-- ==================== SLIDE 14: N8N 2-BRANCH WORKFLOW & GUARDRAILS ==================== -->
+    <section class="slide" data-sec="04 · DEMO AGENT 2" data-title="Luồng Workflow chính trên n8n Cloud">
+      <header class="sh">
+        <div class="eyebrow a" style="--d: 0"><b>04</b> WORKFLOW N8N CHÍNH (14 NODES)</div>
+        <h2 class="a" style="--d: 80">Luồng <span class="hl">Workflow chính n8n</span> chạy thật trên Cloud</h2>
+      </header>
+
+      <div class="svg-box pop" style="--d: 120">
+        <svg viewBox="0 0 1400 415" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="glowN" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#56CFC5"/>
+            </marker>
+          </defs>
+
+          <!-- Lane 1 backdrop -->
+          <rect x="6" y="8" width="1388" height="196" rx="18" fill="rgba(21,31,51,0.52)" stroke="#2B3B5C" stroke-width="1.4" stroke-dasharray="6 5"/>
+          <text x="26" y="30" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700" letter-spacing="1">NHÁNH 1 · TỰ ĐỘNG QUÉT LỊCH &amp; NHẮC HẸN RIÊNG 1–1 (8 NODES)</text>
+
+          <!-- Lane 2 backdrop -->
+          <rect x="6" y="218" width="1388" height="190" rx="18" fill="rgba(19,41,52,0.42)" stroke="rgba(86,207,197,0.35)" stroke-width="1.4" stroke-dasharray="6 5"/>
+          <text x="26" y="240" fill="#56CFC5" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700" letter-spacing="1">NHÁNH 2 · KHÁCH TỰ KẾT NỐI BOT &amp; LƯU CHAT ID (6 NODES)</text>
+
+          <!-- Cross-lane link: D1 updates Sheet read by Node 2 -->
+          <path d="M 812 246 L 812 212 Q 812 204 800 204 L 308 204 Q 296 204 296 196 L 296 164" stroke="#56CFC5" stroke-width="1.8" stroke-dasharray="5 4" fill="none" marker-end="url(#arrTeal)"/>
+          <rect x="462" y="193" width="232" height="22" rx="6" fill="#0D1422"/>
+          <text x="578" y="208" text-anchor="middle" fill="#56CFC5" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600">↑ Đồng bộ Telegram_Chat_ID</text>
+
+          <!-- Lane 1 Edges -->
+          <path d="M 164 76 C 194 76, 194 118, 224 118" stroke="#465D8A" stroke-width="2.2" fill="none"/>
+          <path d="M 164 152 C 194 152, 194 118, 224 118" stroke="#56CFC5" stroke-width="2.4" fill="none"/>
+          <line x1="368" y1="118" x2="418" y2="118" stroke="#FFB347" stroke-width="2.4"/>
+          <line x1="562" y1="118" x2="612" y2="118" stroke="#FFB347" stroke-width="2.4"/>
+          <line x1="756" y1="118" x2="806" y2="118" stroke="#FFB347" stroke-width="2.4"/>
+          <line x1="950" y1="118" x2="1000" y2="118" stroke="#56CFC5" stroke-width="2.4"/>
+          <line x1="1144" y1="118" x2="1194" y2="118" stroke="#56CFC5" stroke-width="2.4"/>
+
+          <!-- Lane 1 Animated Dots -->
+          <circle r="4.5" fill="#56CFC5" filter="url(#glowN)">
+            <animateMotion dur="2.0s" repeatCount="indefinite" path="M 164 152 C 194 152, 194 118, 224 118 L 1194 118"/>
+          </circle>
+          <circle r="4.5" fill="#FFB347" filter="url(#glowN)">
+            <animateMotion dur="2.0s" begin="1.0s" repeatCount="indefinite" path="M 224 118 L 1194 118"/>
+          </circle>
+
+          <!-- Lane 1 Nodes -->
+          <rect x="28" y="48" width="136" height="56" rx="12" fill="#151F33" stroke="#93A3C0" stroke-width="1.6"/>
+          <rect x="28" y="48" width="6" height="56" rx="3" fill="#93A3C0"/>
+          <text x="44" y="71" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">1A · MANUAL</text>
+          <text x="44" y="92" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="13.5" font-weight="600">Chạy Demo</text>
+
+          <rect x="28" y="124" width="136" height="56" rx="12" fill="#132934" stroke="#56CFC5" stroke-width="2"/>
+          <rect x="28" y="124" width="6" height="56" rx="3" fill="#56CFC5"/>
+          <text x="44" y="147" fill="#56CFC5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">1B · SCHEDULE</text>
+          <text x="44" y="168" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="13.5" font-weight="600">08:00 / 3 phút</text>
+
+          <rect x="224" y="82" width="144" height="72" rx="14" fill="#151F33" stroke="#34D399" stroke-width="2"/>
+          <text x="296" y="106" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">2 · SHEETS READ</text>
+          <text x="296" y="128" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14.5" font-weight="700">Đọc Lich_hen</text>
+          <text x="296" y="145" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">8 dòng dữ liệu</text>
+
+          <rect x="418" y="82" width="144" height="72" rx="14" fill="#151F33" stroke="#FFB347" stroke-width="2"/>
+          <text x="490" y="106" text-anchor="middle" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">3 · CODE (0Đ)</text>
+          <text x="490" y="128" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14.5" font-weight="700">Lọc Rule cứng</text>
+          <text x="490" y="145" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">7 ngày · Chat ID</text>
+
+          <rect x="612" y="82" width="144" height="72" rx="14" fill="#1B2740" stroke="#FFB347" stroke-width="2.4"/>
+          <text x="684" y="106" text-anchor="middle" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">4 · HTTP · AI</text>
+          <text x="684" y="128" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14.5" font-weight="700">Gemini 3.5 Lite</text>
+          <text x="684" y="145" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Soạn lời nhắc</text>
+
+          <rect x="806" y="82" width="144" height="72" rx="14" fill="#151F33" stroke="#FFB347" stroke-width="2"/>
+          <text x="878" y="106" text-anchor="middle" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">5 · CODE CHECK</text>
+          <text x="878" y="128" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14.5" font-weight="700">Guardrail AI</text>
+          <text x="878" y="145" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Khớp ngày/giờ</text>
+
+          <rect x="1000" y="82" width="144" height="72" rx="14" fill="#132934" stroke="#38BDF8" stroke-width="2.2"/>
+          <text x="1072" y="106" text-anchor="middle" fill="#38BDF8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">6 · TELEGRAM</text>
+          <text x="1072" y="128" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14.5" font-weight="700">Gửi riêng 1–1</text>
+          <text x="1072" y="145" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Theo Chat ID</text>
+
+          <rect x="1194" y="82" width="168" height="72" rx="14" fill="#151F33" stroke="#34D399" stroke-width="2"/>
+          <text x="1278" y="106" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">7 · SHEETS UPDATE</text>
+          <text x="1278" y="128" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14.5" font-weight="700">Ghi "Đã nhắc"</text>
+          <text x="1278" y="145" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Chống gửi trùng</text>
+
+          <!-- Lane 2 Edges -->
+          <line x1="196" y1="318" x2="246" y2="318" stroke="#38BDF8" stroke-width="2.4"/>
+          <line x1="414" y1="318" x2="464" y2="318" stroke="#FFB347" stroke-width="2.4"/>
+          <path d="M 632 308 C 672 308, 672 280, 712 280" stroke="#34D399" stroke-width="2.4" fill="none"/>
+          <path d="M 632 328 C 672 328, 672 362, 712 362" stroke="#93A3C0" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
+          <line x1="912" y1="280" x2="968" y2="280" stroke="#56CFC5" stroke-width="2.4"/>
+
+          <!-- True / False pills -->
+          <rect x="650" y="274" width="42" height="17" rx="5" fill="#0D1422" stroke="#34D399" stroke-width="1"/>
+          <text x="671" y="286" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">TRUE</text>
+          <rect x="647" y="346" width="48" height="17" rx="5" fill="#0D1422" stroke="#93A3C0" stroke-width="1"/>
+          <text x="671" y="358" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">FALSE</text>
+
+          <!-- Lane 2 Animated Dot -->
+          <circle r="4.5" fill="#38BDF8" filter="url(#glowN)">
+            <animateMotion dur="2.2s" begin="0.4s" repeatCount="indefinite" path="M 196 318 L 632 318 C 672 308, 672 280, 712 280 L 968 280"/>
+          </circle>
+
+          <!-- Lane 2 Nodes -->
+          <rect x="28" y="282" width="168" height="72" rx="14" fill="#132934" stroke="#38BDF8" stroke-width="2.2"/>
+          <text x="112" y="306" text-anchor="middle" fill="#38BDF8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">A · TG TRIGGER</text>
+          <text x="112" y="328" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14" font-weight="700">Nghe Start / SĐT</text>
+          <text x="112" y="345" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Webhook 24/7</text>
+
+          <rect x="246" y="282" width="168" height="72" rx="14" fill="#151F33" stroke="#FFB347" stroke-width="2"/>
+          <text x="330" y="306" text-anchor="middle" fill="#FFB347" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">B · CODE</text>
+          <text x="330" y="328" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14" font-weight="700">Tách ID &amp; SĐT</text>
+          <text x="330" y="345" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Regex 9–11 số</text>
+
+          <rect x="464" y="282" width="168" height="72" rx="14" fill="#151F33" stroke="#34D399" stroke-width="2"/>
+          <text x="548" y="306" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">C · IF CONDITION</text>
+          <text x="548" y="328" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14" font-weight="700">Đã gửi SĐT?</text>
+          <text x="548" y="345" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">is_phone == true</text>
+
+          <rect x="712" y="246" width="200" height="68" rx="14" fill="#151F33" stroke="#34D399" stroke-width="2.2"/>
+          <text x="812" y="269" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">D1 · SHEETS UPDATE</text>
+          <text x="812" y="290" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14" font-weight="700">Lưu Telegram_Chat_ID</text>
+          <text x="812" y="306" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Khớp theo cột Điện thoại</text>
+
+          <rect x="968" y="246" width="212" height="68" rx="14" fill="#132934" stroke="#56CFC5" stroke-width="2.2"/>
+          <text x="1074" y="269" text-anchor="middle" fill="#56CFC5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">D2 · TELEGRAM</text>
+          <text x="1074" y="290" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14" font-weight="700">✅ Đăng ký thành công</text>
+          <text x="1074" y="306" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Xác nhận cho khách</text>
+
+          <rect x="712" y="328" width="248" height="66" rx="14" fill="#151F33" stroke="#38BDF8" stroke-width="1.8"/>
+          <text x="836" y="350" text-anchor="middle" fill="#38BDF8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">E · TELEGRAM</text>
+          <text x="836" y="370" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14" font-weight="700">👋 Chào khách &amp; hỏi SĐT</text>
+          <text x="836" y="385" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">Khi khách vừa bấm /start</text>
+
+          <rect x="1205" y="268" width="166" height="92" rx="14" fill="rgba(13,20,34,0.85)" stroke="#56CFC5" stroke-width="1.4"/>
+          <text x="1288" y="296" text-anchor="middle" fill="#56CFC5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">● N8N CLOUD LIVE</text>
+          <text x="1288" y="320" text-anchor="middle" fill="#ECF1FA" font-family="Be Vietnam Pro, sans-serif" font-size="14" font-weight="700">Published 24/7</text>
+          <text x="1288" y="341" text-anchor="middle" fill="#93A3C0" font-family="JetBrains Mono, monospace" font-size="10.5">UTC+7 · VN Time</text>
+        </svg>
+      </div>
+
+      <div class="chips a" style="--d: 260; gap: 10px;">
+        <div class="chip" style="padding: 10px 14px; font-size: 14.5px; flex: 1 1 210px;"><b>01</b><span><strong>Ít dữ liệu:</strong> Không gửi bệnh án / CCCD.</span></div>
+        <div class="chip" style="padding: 10px 14px; font-size: 14.5px; flex: 1 1 210px;"><b>02</b><span><strong>Code lọc:</strong> AI không tự chọn người gửi.</span></div>
+        <div class="chip" style="padding: 10px 14px; font-size: 14.5px; flex: 1 1 210px;"><b>03</b><span><strong>Guardrail:</strong> Temp 0.3, cấm bịa giá.</span></div>
+        <div class="chip" style="padding: 10px 14px; font-size: 14.5px; flex: 1 1 210px;"><b>04</b><span><strong>Check output:</strong> Khớp đúng ngày/giờ.</span></div>
+        <div class="chip" style="padding: 10px 14px; font-size: 14.5px; flex: 1 1 210px;"><b>05</b><span><strong>Chống trùng:</strong> Tự ghi “Đã nhắc”.</span></div>
+      </div>
+      <div class="slide-no">14</div>
+    </section>
+
+  </div>
+</main>
+
+<!-- Floating Bottom Controls -->
+<nav class="controls" aria-label="Điều khiển slide">
+  <button class="ctrl-btn" id="btnOutline" title="Hiện/Ẩn dàn ý (O)">☰</button>
+  <span class="ctrl-sep"></span>
+  <button class="ctrl-btn" id="btnPrev" title="Slide trước (←)">←</button>
+  <span class="ctrl-count"><b id="curNum">1</b> / <span id="totNum">14</span></span>
+  <button class="ctrl-btn" id="btnNext" title="Slide tiếp (→)">→</button>
+  <span class="ctrl-sep"></span>
+  <button class="ctrl-btn" id="btnFs" title="Toàn màn hình (F)">⛶</button>
+</nav>
+
+<script>
+const slides = Array.from(document.querySelectorAll('.slide'));
+const total = slides.length;
+const progress = document.getElementById('progress');
+const curNum = document.getElementById('curNum');
+const totNum = document.getElementById('totNum');
+const btnPrev = document.getElementById('btnPrev');
+const btnNext = document.getElementById('btnNext');
+const btnOutline = document.getElementById('btnOutline');
+const btnOutlineClose = document.getElementById('btnOutlineClose');
+const btnFs = document.getElementById('btnFs');
+const outlineList = document.getElementById('outlineList');
+
+totNum.textContent = total;
+let current = 0;
+
+function fitStage() {
+  if (window.innerWidth <= 760) return;
+  const open = document.body.classList.contains('outline-open');
+  const availW = window.innerWidth - (open ? 360 : 0);
+  const availH = window.innerHeight;
+  const s = Math.min(availW / 1600, availH / 900);
+  document.documentElement.style.setProperty('--s', s.toFixed(4));
+}
+
+function buildOutline() {
+  outlineList.innerHTML = '';
+  let lastSec = '';
+  slides.forEach((sl, idx) => {
+    const sec = sl.dataset.sec || '';
+    if (sec && sec !== lastSec) {
+      const h = document.createElement('div');
+      h.className = 'outline-sec';
+      h.textContent = sec;
+      outlineList.appendChild(h);
+      lastSec = sec;
+    }
+    const btn = document.createElement('button');
+    btn.className = 'thumb-btn';
+    btn.dataset.idx = idx;
+    btn.onclick = () => goSlide(idx);
+
+    const frame = document.createElement('div');
+    frame.className = 'thumb-frame';
+    const clone = sl.cloneNode(true);
+    clone.classList.remove('active');
+    clone.classList.add('thumb-clone');
+    frame.appendChild(clone);
+
+    const meta = document.createElement('div');
+    meta.className = 'thumb-meta';
+    const no = String(idx + 1).padStart(2, '0');
+    meta.innerHTML = `<span class="thumb-no">${no}</span><span>${sl.dataset.title || ''}</span>`;
+
+    btn.appendChild(frame);
+    btn.appendChild(meta);
+    outlineList.appendChild(btn);
+  });
+}
+
+function goSlide(idx, updateHash = true) {
+  idx = Math.max(0, Math.min(total - 1, idx));
+  current = idx;
+  slides.forEach((sl, i) => sl.classList.toggle('active', i === idx));
+  curNum.textContent = idx + 1;
+  progress.style.width = (((idx + 1) / total) * 100) + '%';
+  btnPrev.disabled = idx === 0;
+  btnNext.disabled = idx === total - 1;
+
+  document.querySelectorAll('.thumb-btn').forEach((b) => {
+    const isAct = Number(b.dataset.idx) === idx;
+    b.classList.toggle('active', isAct);
+    if (isAct && document.body.classList.contains('outline-open')) {
+      b.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  });
+
+  if (updateHash) {
+    history.replaceState(null, '', '#s' + (idx + 1));
+  }
+}
+
+function parseHash() {
+  const m = location.hash.match(/^#s(\d+)$/i);
+  if (m) {
+    const n = parseInt(m[1], 10) - 1;
+    if (n >= 0 && n < total) return n;
+  }
+  return 0;
+}
+
+function toggleOutline(force) {
+  document.body.classList.toggle('outline-open', force);
+  setTimeout(fitStage, 30);
+}
+
+btnPrev.onclick = () => goSlide(current - 1);
+btnNext.onclick = () => goSlide(current + 1);
+btnOutline.onclick = () => toggleOutline();
+btnOutlineClose.onclick = () => toggleOutline(false);
+btnFs.onclick = () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.();
+  } else {
+    document.exitFullscreen?.();
+  }
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+    e.preventDefault();
+    goSlide(current + 1);
+  } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    e.preventDefault();
+    goSlide(current - 1);
+  } else if (e.key === 'Home') {
+    e.preventDefault();
+    goSlide(0);
+  } else if (e.key === 'End') {
+    e.preventDefault();
+    goSlide(total - 1);
+  } else if (e.key === 'o' || e.key === 'O') {
+    toggleOutline();
+  } else if (e.key === 'Escape' && document.body.classList.contains('outline-open')) {
+    toggleOutline(false);
+  } else if (e.key === 'f' || e.key === 'F') {
+    btnFs.click();
+  }
+});
+
+window.addEventListener('resize', fitStage);
+window.addEventListener('hashchange', () => goSlide(parseHash(), false));
+
+buildOutline();
+fitStage();
+goSlide(parseHash(), false);
+</script>
+</body>
+</html>
